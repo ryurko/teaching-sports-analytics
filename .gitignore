@@ -1,0 +1,16 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+# Derivative files
+**/*.DS_Store
+**/*.pdf
+**/*.jpeg
+**/*.jpg
+**/*.png
+**/*.log
+**/*.tex
+**/*.aux
+**/*.out
+**/*.html
