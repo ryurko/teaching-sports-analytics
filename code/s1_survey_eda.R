@@ -64,6 +64,9 @@ table(survey_data$is_sm)
 table(survey_data$course_level)
 #  Graduate           Undergraduate Undergraduate, Graduate
 #         3                      19                       5
+table(survey_data$course_level) / nrow(survey_data)
+#  Graduate           Undergraduate Undergraduate, Graduate
+# 0.1111111               0.7037037               0.1851852
 
 # Create the same visual as Fig 3:
 dept_level_bars <- survey_data |>
@@ -170,7 +173,7 @@ prereq_count_bars <- prereq_summary |>
   #                            r = 8.5,
   #                            b = 5.5,
   #                            l = 5.5)) +
-  labs(x = "", y = "Number of courses covering topic")
+  labs(x = "", y = "Number of courses with prerequisite")
 prereq_count_bars
 cowplot::save_plot(
   "figs/prereq_count_bars.pdf",
@@ -262,6 +265,7 @@ target_summary <- survey_data |>
 
 # Make a bar chart for target audience
 target_count_bars <- target_summary |>
+  filter(choices != "Other") |>
   mutate(
     choices = replace_values(
       choices,
