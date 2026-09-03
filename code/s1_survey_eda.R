@@ -10,8 +10,21 @@ survey_data <- read_csv("data/clean-survey-responses.csv")
 
 # How many unique schools:
 length(unique(survey_data$school))
-# [1] 24
-# On inspection - UT Austin, Trinity University (TX), and SMU each have 2
+# [1] 31
+
+survey_data |>
+  group_by(school) |>
+  count() |>
+  arrange(desc(n)) |>
+  filter(n > 1)
+#   school                            n
+#   <chr>                         <int>
+# 1 UNC Charlotte                     3
+# 2 Carnegie Mellon University        2
+# 3 Rice University                   2
+# 4 SMU                               2
+# 5 Trinity University (TX)           2
+# 6 University of Texas at Austin     2
 
 # Unique dept names (this is probably ugly)
 unique(survey_data$dept)
@@ -51,22 +64,22 @@ survey_data <- survey_data |>
 
 table(survey_data$is_stats)
 #  0  1
-# 13 14
+# 20 18
 table(survey_data$is_ds)
 #  0  1
-# 22  5
+# 30  8
 table(survey_data$is_sm)
 #  0  1
-# 25  2
-# only 2 sport management classes
+# 35  3
+# only 3 sport management classes
 
 # View the course level
 table(survey_data$course_level)
 #  Graduate           Undergraduate Undergraduate, Graduate
-#         3                      19                       5
+#         4                      28                       6
 table(survey_data$course_level) / nrow(survey_data)
 #  Graduate           Undergraduate Undergraduate, Graduate
-# 0.1111111               0.7037037               0.1851852
+# 0.1052632               0.7368421               0.1578947
 
 # Create the same visual as Fig 3:
 dept_level_bars <- survey_data |>
@@ -89,12 +102,18 @@ dept_level_bars <- survey_data |>
       "Both"
     )
   ) |>
-  ggplot(aes(x = course_level, y = n_classes, fill = as.factor(is_stat_ds))) +
+  mutate(prop_classes = n_classes / nrow(survey_data)) |>
+  ggplot(aes(
+    x = course_level,
+    y = prop_classes,
+    fill = as.factor(is_stat_ds)
+  )) +
   geom_bar(stat = "identity", position = "stack") +
   ggthemes::scale_fill_colorblind(labels = c("No", "Yes")) +
+  scale_y_continuous(labels = scales::percent) +
   labs(
     x = "Student-level",
-    y = "Number of classes",
+    y = "Percentage of classes",
     fill = "Taught by statistics and/or data science department?"
   ) +
   theme_light() +
@@ -162,21 +181,18 @@ prereq_summary <- survey_data |>
   )
 
 # Make a bar chart for prereqs
-prereq_count_bars <- prereq_summary |>
+prereq_bars <- prereq_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  # theme(plot.margin = margin(t = 5.5,
-  #                            r = 8.5,
-  #                            b = 5.5,
-  #                            l = 5.5)) +
-  labs(x = "", y = "Number of courses with prerequisite")
-prereq_count_bars
+  labs(x = "", y = "Percentage of courses with prerequisite")
+prereq_bars
 cowplot::save_plot(
-  "figs/prereq_count_bars.pdf",
+  "figs/prereq_bars.pdf",
   prereq_count_bars,
   ncol = 1,
   nrow = 1
@@ -187,14 +203,41 @@ cowplot::save_plot(
 years_summary <- survey_data |>
   group_by(years_offered) |>
   count() |>
-  mutate(pct = n / nrow(survey_data) * 100)
+  mutate(pct = n / nrow(survey_data)) |>
+  ungroup()
 years_summary
+# # A tibble: 4 × 3
 #   years_offered         n   pct
 #   <chr>             <int> <dbl>
-# 1 0-1 years             8  29.6
-# 2 2-3 years             8  29.6
-# 3 4-6 years             6  22.2
-# 4 more than 6 years     5  18.5
+# 1 0-1 years            12 0.316
+# 2 2-3 years            10 0.263
+# 3 4-6 years             7 0.184
+# 4 more than 6 years     9 0.237
+
+# Create a cumulative version display:
+years_bars <- years_summary |>
+  mutate(cum_pct = cumsum(pct)) |>
+  ggplot(aes(x = years_offered, y = cum_pct)) +
+  geom_col(fill = "black") +
+  scale_y_continuous(
+    labels = scales::percent,
+    limits = c(0, 1.05),
+    expand = c(0, 0)
+  ) +
+  labs(
+    #title = "Cumulative percentage of courses offered over time",
+    x = "Years offered",
+    y = "Cumulative percentage"
+  ) +
+  theme_light()
+years_bars
+cowplot::save_plot(
+  "figs/years_offered_bars.pdf",
+  years_bars,
+  ncol = 1,
+  nrow = 1
+)
+
 how_often_summary <- survey_data |>
   group_by(how_often) |>
   count() |>
@@ -202,10 +245,10 @@ how_often_summary <- survey_data |>
 how_often_summary
 #   how_often                                 n   pct
 #   <chr>                                 <int> <dbl>
-# 1 Every other year                          6 22.2
-# 2 Every semester                            3 11.1
-# 3 Less frequently than every other year     2  7.41
-# 4 Once a year                              16 59.3
+# 1 Every other year                          8 21.1
+# 2 Every semester                            7 18.4
+# 3 Less frequently than every other year     3  7.89
+# 4 Once a year                              20 52.6
 
 # Display class size as bar chart (vertical bars to be like histogram)
 class_size_bars <- survey_data |>
@@ -223,10 +266,12 @@ class_size_bars <- survey_data |>
   ) |>
   group_by(ave_class_size) |>
   count() |>
-  ggplot(aes(x = ave_class_size, y = n)) +
+  mutate(prop = n / nrow(survey_data)) |>
+  ggplot(aes(x = ave_class_size, y = prop)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   theme_light() +
-  labs(x = "Average number of students in class", y = "Number of courses")
+  labs(x = "Average number of students in class", y = "Percentage of courses")
 class_size_bars
 cowplot::save_plot(
   "figs/class_size_bars.pdf",
@@ -264,7 +309,7 @@ target_summary <- survey_data |>
   mutate(pct = count / nrow(survey_data), choices = str_remove(choices, "\\."))
 
 # Make a bar chart for target audience
-target_count_bars <- target_summary |>
+target_perc_bars <- target_summary |>
   filter(choices != "Other") |>
   mutate(
     choices = replace_values(
@@ -273,15 +318,16 @@ target_count_bars <- target_summary |>
     ),
     choices = fct_reorder(choices, count)
   ) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses aimed at target audience")
-target_count_bars
+  labs(x = "", y = "Percentage of courses")
+target_perc_bars
 cowplot::save_plot(
-  "figs/target_count_bars.pdf",
-  target_count_bars,
+  "figs/target_perc_bars.pdf",
+  target_perc_bars,
   ncol = 1,
   nrow = 1
 )
@@ -291,8 +337,8 @@ cowplot::save_plot(
 
 # Current role
 table(survey_data$instructor_role)
-# Affiliate Assistant Professor                       Faculty
-#                             1                            26
+# Affiliate Assistant Professor                       Faculty              Graduate student
+#                             1                            35                             2
 # well that's easy
 
 # background in sports analytics
@@ -320,22 +366,25 @@ background_summary <- survey_data |>
   summarize(count = sum(count), .groups = "drop") |>
   mutate(pct = count / nrow(survey_data), choices = str_remove(choices, "\\."))
 
-# Feels like a good one for in-text description:
-#   choices                                                              count    pct
-#   <chr>                                                                <int>  <dbl>
-# 1 Actively publish sports analytics research                              20 0.741
-# 2 Currently or previously worked full-time in the sports industry (ie…     4 0.148
-# 3 Currently or previously worked part-time, interned, or consulted in…     7 0.259
-# 4 Educator that uses sports datasets for class examples                   22 0.815
-# 5 Other                                                                    1 0.0370
+# # A tibble: 5 × 3
+#   choices                                                                           count    pct
+#   <chr>                                                                             <int>  <dbl>
+# 1 Actively publish sports analytics research                                           28 0.737
+# 2 Currently or previously worked full-time in the sports industry (ie., for a prof…     6 0.158
+# 3 Currently or previously worked part-time, interned, or consulted in the sports i…    12 0.316
+# 4 Educator that uses sports datasets for class examples                                27 0.711
+# 5 Other                                                                                 2 0.0526
 
 # Course structure and content -------------------------------------------
 
 table(survey_data$course_purpose)
-# 17 - sports analytics course focused on answering meainingful sports questions
-# 8 - a statistics or data science course using sports examples to teach core methods
+# 24 - sports analytics course focused on answering meainingful sports questions
+# 9 - a statistics or data science course using sports examples to teach core methods
 # 1 - A sports analytics course focused on exposing students to high level of math and stats in sports analytics and providing students an opportunity to actually produce quality work on high-level projects.
 # 1 - providing Sport Management students with statistical tools they can apply in their professional careers
+# 1 - An introductory course to human performance
+# 1 - consulting with campus teams
+# 1 - I think it’s a balance between both.  My students are learning methods that allow them to undertake cs/is PhDs
 
 # Components (similar to prereq)
 comp_list <- c(
@@ -367,18 +416,19 @@ component_summary <- survey_data |>
   mutate(pct = count / nrow(survey_data), choices = str_remove(choices, "\\."))
 
 # Make a bar chart for prereqs
-comp_count_bars <- component_summary |>
+comp_perc_bars <- component_summary |>
   filter(choices != "Other") |>
-  mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  mutate(choices = fct_reorder(choices, pct)) |>
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses with component")
-comp_count_bars
+  labs(x = "", y = "Percentage of courses")
+comp_perc_bars
 cowplot::save_plot(
-  "figs/component_count_bars.pdf",
-  comp_count_bars,
+  "figs/component_perc_bars.pdf",
+  comp_perc_bars,
   ncol = 1,
   nrow = 1
 )
@@ -435,18 +485,19 @@ topic_summary <- topic_summary |>
   mutate(pct = count / nrow(survey_data), choices = str_remove(choices, "\\."))
 
 # Make a bar chart for prereqs
-topic_count_bars <- topic_summary |>
+topic_perc_bars <- topic_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses with topic")
-topic_count_bars
+  labs(x = "", y = "Percentage of courses")
+topic_perc_bars
 cowplot::save_plot(
-  "figs/topic_count_bars.pdf",
-  topic_count_bars,
+  "figs/topic_perc_bars.pdf",
+  topic_perc_bars,
   ncol = 1,
   nrow = 1
 )
@@ -487,11 +538,12 @@ sports_count_bars <- sports_summary |>
   # Remove other from the plot:
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses with sport")
+  labs(x = "", y = "Percentage of courses")
 sports_count_bars
 cowplot::save_plot(
   "figs/sports_count_bars.pdf",
@@ -516,7 +568,9 @@ language_list <- c(
 )
 
 language_summary <- survey_data |>
-  process_multi_select("prog_lang")
+  process_multi_select("prog_lang") |>
+  # Remove the strange students entry...
+  filter(choices != "Students")
 # Just use the Others here...
 # language_summary <- language_summary |>
 #   mutate(choices = ifelse(choices %in% language_list, choices, "Other")) |>
@@ -529,11 +583,12 @@ language_summary <- survey_data |>
 lang_count_bars <- language_summary |>
   # Remove other from the plot:
   mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses with programming language")
+  labs(x = "", y = "Percentage of courses")
 lang_count_bars
 cowplot::save_plot(
   "figs/lang_count_bars.pdf",
@@ -554,21 +609,23 @@ coding_exp_bars <- survey_data |>
     level_coding = str_remove(level_coding, "\\."),
     level_coding = fct_reorder(level_coding, n)
   ) |>
-  ggplot(aes(x = level_coding, y = n)) +
+  mutate(prop = n / nrow(survey_data)) |>
+  ggplot(aes(x = level_coding, y = prop)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "Expectation for level of coding", y = "Number of courses")
+  labs(x = "Expectation for level of coding", y = "Percentage of courses")
 # Better as just reported numbers in text:
 survey_data |>
   group_by(level_coding) |>
   count()
 #   level_coding                                                               n
 #   <chr>                                                                  <int>
-# 1 Students are expected to develop code scripts to complete assignments.    18
+# 1 Students are expected to develop code scripts to complete assignments.    24
 # 2 Students are expected to develop software packages.                        1
-# 3 Students are expected to insert code into a terminal or notebook inte…     4
-# 4 Students are not expected to do any coding.                                4
+# 3 Students are expected to insert code into a terminal or notebook inte…     7
+# 4 Students are not expected to do any coding.                                6
 # # coding_exp_bars
 # cowplot::save_plot("figs/coding_exp_bars.pdf",
 #                    coding_exp_bars, ncol = 1, nrow = 1)
@@ -588,16 +645,16 @@ data_list <- c(
 data_summary <- survey_data |>
   process_multi_select("type_of_data")
 # 1 person said:
-# data sets I have collected                             1 0.0370
+# data sets I have collected                             1 0.0263
 # Will mark as other and not include in the plot
 data_summary
 # # A tibble: 4 × 3
 #   choices                                            count    pct
 #   <chr>                                              <int>  <dbl>
-# 1 Publicly available sports data                        27 1
-# 2 Datasets from your institution's athletic programs     6 0.222
-# 3 Proprietary datasets provided by external partners     6 0.222
-# 4 data sets I have collected                             1 0.0370
+# 1 Publicly available sports data                        37 0.974
+# 2 Datasets from your institution's athletic programs     9 0.237
+# 3 Proprietary datasets provided by external partners     7 0.184
+# 4 data sets I have collected                             1 0.0263
 # Another one that feels fine as just in-line text
 
 # Assessments, learning, and projects ------------------------------------
@@ -619,11 +676,12 @@ assess_summary <- survey_data |>
 assess_count_bars <- assess_summary |>
   # Remove other from the plot:
   mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses with assessment")
+  labs(x = "", y = "Percentage of courses")
 assess_count_bars
 cowplot::save_plot(
   "figs/assess_count_bars.pdf",
@@ -635,7 +693,7 @@ cowplot::save_plot(
 # Courses with project:
 table(survey_data$has_project)
 #  No Yes
-#   3  24
+#   4  34
 # Good - agrees with the other question!
 
 # For projects, whats the type?
@@ -644,19 +702,21 @@ survey_data |>
   pull(project_ind_or_group) |>
   table()
 #  Group projects Individual projects
-#              15                   9
+#              22                   12
 
 # Project size:
 project_size_bars <- survey_data |>
   filter(has_project == "Yes", project_ind_or_group == "Group projects") |>
   group_by(project_group_size) |>
   count() |>
-  ggplot(aes(x = project_group_size, y = n)) +
+  mutate(prop = n / nrow(survey_data)) |>
+  ggplot(aes(x = project_group_size, y = prop)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   theme_light() +
   labs(
     x = "Average number of students in each project group",
-    y = "Number of courses"
+    y = "Percentage of courses"
   )
 project_size_bars
 cowplot::save_plot(
@@ -697,11 +757,12 @@ challenge_count_bars <- challenge_summary |>
   # Remove other from the plot:
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
-  ggplot(aes(x = choices, y = count)) +
+  ggplot(aes(x = choices, y = pct)) +
   geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Number of courses with challenge")
+  labs(x = "", y = "Percentage of courses")
 challenge_count_bars
 
 # Maybe with the text this is better as a table
@@ -711,16 +772,17 @@ challenge_summary |>
   arrange(desc(count))
 #    choices                                                                    count    pct
 #    <chr>                                                                      <int>  <dbl>
-#  1 Students' varying levels of statistical or programming background             21 0.778
-#  2 Designing assessments that fairly evaluate student learning                   14 0.519
-#  3 Keeping course content up to date                                             13 0.481
-#  4 Engaging students who are primarily interested in sports but not analytics    10 0.370
-#  5 The amount of grading required                                                 9 0.333
-#  6 Finding collaborations with athletics departments or teams                     8 0.296
-#  7 Finding datasets                                                               7 0.259
-#  8 Lack of existing teaching materials or textbooks                               7 0.259
-#  9 Engaging students who are primarily interested in analytics but not sports     4 0.148
-# 10 Access to guest speakers                                                       2 0.0741
-# 11 Low or inconsistent student enrollment                                         1 0.0370
+#  1 Students' varying levels of statistical or programming background            27 0.711
+#  2 Designing assessments that fairly evaluate student learning                  19 0.5
+#  3 Keeping course content up to date                                            15 0.395
+#  4 Finding collaborations with athletics departments or teams                   14 0.368
+#  5 Engaging students who are primarily interested in sports but not analyti…    11 0.289
+#  6 Lack of existing teaching materials or textbooks                             10 0.263
+#  7 The amount of grading required                                               10 0.263
+#  8 Finding datasets                                                              9 0.237
+#  9 Engaging students who are primarily interested in analytics but not spor…     6 0.158
+# 10 Access to guest speakers                                                      5 0.132
+# 11 Low or inconsistent student enrollment                                        2 0.0526
 
-# Summary of advice... maybe just in text? dont want too many word clouds...
+# Summary of advice... maybe just in text? dont want too many word clouds... could
+# justify the Gemini summary i guess
