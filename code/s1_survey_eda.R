@@ -102,18 +102,17 @@ dept_level_bars <- survey_data |>
       "Both"
     )
   ) |>
-  mutate(prop_classes = n_classes / nrow(survey_data)) |>
   ggplot(aes(
     x = course_level,
-    y = prop_classes,
+    y = n_classes,
     fill = as.factor(is_stat_ds)
   )) +
-  geom_bar(stat = "identity", position = "stack") +
+  geom_bar(stat = "identity", position = "dodge") +
   ggthemes::scale_fill_colorblind(labels = c("No", "Yes")) +
-  scale_y_continuous(labels = scales::percent) +
+  scale_y_continuous() +
   labs(
     x = "Student-level",
-    y = "Percentage of classes",
+    y = "Number of classes",
     fill = "Taught by statistics and/or data science department?"
   ) +
   theme_light() +
@@ -128,6 +127,15 @@ cowplot::save_plot(
 
 # See that roughly half are stats/ds for undergrad or both, while most of
 # grad are from stat/ds
+# A tibble: 6 × 4
+#   course_level       is_stat_ds n_classes prop_classes
+#   <fct>                   <dbl>     <int>        <dbl>
+# 1 Both                        0         4       0.105
+# 2 Both                        1         2       0.0526
+# 3 Graduate-only               0         1       0.0263
+# 4 Graduate-only               1         3       0.0789
+# 5 Undergraduate-only          0        13       0.342
+# 6 Undergraduate-only          1        15       0.395
 
 # Make a summary about prereqs, first by making a helper function to
 # process multi-select options
@@ -216,7 +224,8 @@ years_summary
 
 # Create a cumulative version display:
 years_bars <- years_summary |>
-  mutate(cum_pct = cumsum(pct)) |>
+  arrange(desc(years_offered)) |>
+  mutate(years_offered = fct_rev(years_offered), cum_pct = cumsum(pct)) |>
   ggplot(aes(x = years_offered, y = cum_pct)) +
   geom_col(fill = "black") +
   scale_y_continuous(
@@ -482,18 +491,54 @@ topic_summary <- topic_summary |>
   mutate(choices = ifelse(choices %in% topic_list, choices, "Other")) |>
   group_by(choices) |>
   summarize(count = sum(count), .groups = "drop") |>
-  mutate(pct = count / nrow(survey_data), choices = str_remove(choices, "\\."))
+  mutate(
+    pct = count / nrow(survey_data),
+    choices = str_remove(choices, "\\.")
+  ) |>
+  # Adding a column for type based on looking at the choices:
+  mutate(
+    type = c(
+      "Sports",
+      "Sports",
+      "Stats/DS",
+      "Sports",
+      "Sports",
+      "Sports",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Sports",
+      "Sports",
+      "Stats/DS",
+      "Stats/DS",
+      "Stats/DS",
+      "Sports",
+      "Stats/DS",
+      "Sports",
+      "Sports"
+    )
+  )
+
 
 # Make a bar chart for prereqs
 topic_perc_bars <- topic_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", color = "white", aes(fill = type)) +
   scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("darkblue", "darkorange")) +
   coord_flip() +
   theme_light() +
-  labs(x = "", y = "Percentage of courses")
+  theme(legend.position = "bottom") +
+  labs(x = "", y = "Percentage of courses", fill = "Topic type")
 topic_perc_bars
 cowplot::save_plot(
   "figs/topic_perc_bars.pdf",
@@ -619,13 +664,14 @@ coding_exp_bars <- survey_data |>
 # Better as just reported numbers in text:
 survey_data |>
   group_by(level_coding) |>
-  count()
-#   level_coding                                                               n
-#   <chr>                                                                  <int>
-# 1 Students are expected to develop code scripts to complete assignments.    24
-# 2 Students are expected to develop software packages.                        1
-# 3 Students are expected to insert code into a terminal or notebook inte…     7
-# 4 Students are not expected to do any coding.                                6
+  count() |>
+  mutate(prop = n / nrow(survey_data))
+#   level_coding                                                                    n   prop
+#   <chr>                                                                       <int>  <dbl>
+# 1 Students are expected to develop code scripts to complete assignments.         24 0.632
+# 2 Students are expected to develop software packages.                             1 0.0263
+# 3 Students are expected to insert code into a terminal or notebook interface.     7 0.184
+# 4 Students are not expected to do any coding.                                     6 0.158
 # # coding_exp_bars
 # cowplot::save_plot("figs/coding_exp_bars.pdf",
 #                    coding_exp_bars, ncol = 1, nrow = 1)
