@@ -371,6 +371,14 @@ background_summary <- survey_data |>
     !(choices %in% c("interned", "or consulted in the sports industry"))
   ) |>
   mutate(choices = ifelse(choices %in% background_list, choices, "Other")) |>
+  # Now clean up the answers:
+  mutate(
+    choices = replace_values(
+      choices,
+      "Currently or previously worked part-time, interned, or consulted in the sports industry" ~ "Currently or previously worked part-time",
+      "Currently or previously worked full-time in the sports industry (i.e., for a professional or collegiate team, in sports media, or for a sports data/technology vendor)" ~ "Currently or previously worked full-time"
+    )
+  ) |>
   group_by(choices) |>
   summarize(count = sum(count), .groups = "drop") |>
   mutate(pct = count / nrow(survey_data), choices = str_remove(choices, "\\."))
@@ -383,6 +391,22 @@ background_summary <- survey_data |>
 # 3 Currently or previously worked part-time, interned, or consulted in the sports i…    12 0.316
 # 4 Educator that uses sports datasets for class examples                                27 0.711
 # 5 Other                                                                                 2 0.0526
+
+instr_back_perc_bars <- background_summary |>
+  mutate(choices = fct_reorder(choices, pct)) |>
+  ggplot(aes(x = choices, y = pct)) +
+  geom_bar(stat = "identity", fill = "black", color = "white") +
+  scale_y_continuous(labels = scales::percent) +
+  coord_flip() +
+  theme_light() +
+  labs(x = "", y = "Percentage of courses")
+instr_back_perc_bars
+cowplot::save_plot(
+  "figs/instr_back_bars.pdf",
+  instr_back_perc_bars,
+  ncol = 1,
+  nrow = 1
+)
 
 # Course structure and content -------------------------------------------
 
@@ -500,7 +524,7 @@ topic_summary <- topic_summary |>
     type = c(
       "Sports",
       "Sports",
-      "Stats/DS",
+      "Sports",
       "Sports",
       "Sports",
       "Sports",
@@ -643,7 +667,6 @@ cowplot::save_plot(
 )
 
 # Coding expectation:
-
 coding_exp_bars <- survey_data |>
   group_by(level_coding) |>
   count() |>
@@ -675,6 +698,9 @@ survey_data |>
 # # coding_exp_bars
 # cowplot::save_plot("figs/coding_exp_bars.pdf",
 #                    coding_exp_bars, ncol = 1, nrow = 1)
+
+# Make an arranged plot with both coding visualizations
+cowplot::plot_grid(lang_count_bars, coding_exp_bars, ncol = 1, labels = "AUTO")
 
 # Type of data:
 survey_data |>
@@ -773,6 +799,52 @@ cowplot::save_plot(
 )
 
 # None with 6 or more - not surprising
+
+# Relationship between project size and class size:
+
+group_project_heatmap <- survey_data |>
+  mutate(
+    ave_class_size = str_remove(ave_class_size, " students"),
+    ave_class_size = fct_relevel(
+      ave_class_size,
+      "Fewer than 10",
+      "10-19",
+      "20-29",
+      "30-49",
+      "50-99",
+      "100 or more"
+    ),
+    # Make the project size variable equal to 1 for individual:
+    project_group_size = ifelse(
+      !is.na(project_ind_or_group) &
+        project_ind_or_group == "Individual projects",
+      1,
+      project_group_size
+    )
+  ) |>
+  filter(has_project == "Yes") |>
+  count(ave_class_size, project_group_size) |>
+  ggplot(aes(x = ave_class_size, y = project_group_size, fill = n)) +
+  geom_tile(color = "white", linewidth = 0.8) +
+  geom_text(aes(label = n), color = "black", size = 4, fontface = "bold") +
+  scale_fill_gradient(low = "#f7fbff", high = "darkorange", name = "Count") +
+  labs(
+    x = "Average number of students in class",
+    y = "Average number of students in each project group"
+  ) +
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_text(size = 10),
+    axis.title = element_text(size = 10),
+    legend.position = "none"
+  )
+cowplot::save_plot(
+  "figs/project_class_heatmap.pdf",
+  group_project_heatmap,
+  ncol = 1,
+  nrow = 1
+)
 
 # Biggest challenges -----------------------------------------------------
 
