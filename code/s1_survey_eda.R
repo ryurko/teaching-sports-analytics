@@ -193,7 +193,7 @@ prereq_bars <- prereq_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -201,7 +201,7 @@ prereq_bars <- prereq_summary |>
 prereq_bars
 cowplot::save_plot(
   "figs/prereq_bars.pdf",
-  prereq_count_bars,
+  prereq_bars,
   ncol = 1,
   nrow = 1
 )
@@ -227,7 +227,7 @@ years_bars <- years_summary |>
   arrange(desc(years_offered)) |>
   mutate(years_offered = fct_rev(years_offered), cum_pct = cumsum(pct)) |>
   ggplot(aes(x = years_offered, y = cum_pct)) +
-  geom_col(fill = "black") +
+  geom_col(fill = "dodgerblue", color = "white") +
   scale_y_continuous(
     labels = scales::percent,
     limits = c(0, 1.05),
@@ -277,7 +277,7 @@ class_size_bars <- survey_data |>
   count() |>
   mutate(prop = n / nrow(survey_data)) |>
   ggplot(aes(x = ave_class_size, y = prop)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   theme_light() +
   labs(x = "Average number of students in class", y = "Percentage of courses")
@@ -328,7 +328,7 @@ target_perc_bars <- target_summary |>
     choices = fct_reorder(choices, count)
   ) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -395,7 +395,7 @@ background_summary <- survey_data |>
 instr_back_perc_bars <- background_summary |>
   mutate(choices = fct_reorder(choices, pct)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -453,7 +453,7 @@ comp_perc_bars <- component_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, pct)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -608,7 +608,7 @@ sports_count_bars <- sports_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -651,9 +651,12 @@ language_summary <- survey_data |>
 # Make a bar chart for language
 lang_count_bars <- language_summary |>
   # Remove other from the plot:
-  mutate(choices = fct_reorder(choices, count)) |>
+  mutate(
+    choices = fct_reorder(choices, count),
+    choices = fct_relevel(choices, "none")
+  ) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -679,7 +682,7 @@ coding_exp_bars <- survey_data |>
   ) |>
   mutate(prop = n / nrow(survey_data)) |>
   ggplot(aes(x = level_coding, y = prop)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -749,7 +752,7 @@ assess_count_bars <- assess_summary |>
   # Remove other from the plot:
   mutate(choices = fct_reorder(choices, count)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
@@ -783,7 +786,7 @@ project_size_bars <- survey_data |>
   count() |>
   mutate(prop = n / nrow(survey_data)) |>
   ggplot(aes(x = project_group_size, y = prop)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   theme_light() +
   labs(
@@ -876,7 +879,7 @@ challenge_count_bars <- challenge_summary |>
   filter(choices != "Other") |>
   mutate(choices = fct_reorder(choices, count)) |>
   ggplot(aes(x = choices, y = pct)) +
-  geom_bar(stat = "identity", fill = "black", color = "white") +
+  geom_bar(stat = "identity", fill = "dodgerblue", color = "white") +
   scale_y_continuous(labels = scales::percent) +
   coord_flip() +
   theme_light() +
